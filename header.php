@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Student Compliance System</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
 </head>
 <body>
 <nav id="primary-nav">
@@ -16,6 +16,7 @@
   <a href="index.php" class="<?= $active == 'dashboard' ? 'on' : '' ?>"><?= icon('grid') ?><span class="label">Dashboard</span></a>
   <a href="students.php" class="<?= $active == 'students' ? 'on' : '' ?>"><?= icon('users') ?><span class="label">Students</span></a>
   <a href="records.php" class="<?= $active == 'records' ? 'on' : '' ?>"><?= icon('clipboard') ?><span class="label">Compliance Records</span></a>
+  <a href="history.php" class="<?= $active == 'history' ? 'on' : '' ?>"><?= icon('history') ?><span class="label">History</span></a>
 </nav>
 <main>
 

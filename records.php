@@ -2,7 +2,7 @@
 require 'db.php';
 $active = 'records';
 
-$where = ['1']; $types = ''; $params = [];
+$where = ["r.status = 'Active'"]; $types = ''; $params = [];
 addFilter('search', "(s.student_id LIKE ? OR CONCAT(s.first_name, ' ', s.last_name) LIKE ?)", 2, true);
 addFilter('class', 't.classification = ?');
 addFilter('type', 't.id = ?');
@@ -19,7 +19,7 @@ $rows = q("SELECT r.*, t.name type_name, t.classification, " . FULL_NAME . " stu
 include 'header.php';
 ?>
 <div class="top">
-  <div><h1>Compliance Records</h1><p class="sub">View and search every recorded case.</p></div>
+  <div><h1>Compliance Records</h1><p class="sub">View active cases; resolved and voided records are kept in History.</p></div>
   <a class="btn" href="record_form.php">+ Record Non-Compliance</a>
 </div>
 
@@ -63,7 +63,14 @@ include 'header.php';
         <td><span class="badge <?= strtolower($r['classification']) ?>"><?= $r['classification'] ?></span></td>
         <td class="muted"><?= e($r['reported_by']) ?></td>
         <td><span class="badge <?= strtolower($r['status']) ?>"><?= $r['status'] ?></span></td>
-        <td><a href="record_form.php?id=<?= $r['id'] ?>">Edit</a></td>
+        <td class="record-actions">
+          <a href="record_form.php?id=<?= $r['id'] ?>">Edit</a>
+          <?php if ($r['status'] === 'Active'): ?>
+            <form method="post" action="record_form.php?id=<?= $r['id'] ?>" class="inline-resolve">
+              <button name="resolve" value="1" class="btn resolve">Resolve</button>
+            </form>
+          <?php endif; ?>
+        </td>
       </tr>
       <?php endforeach; ?>
     <?php else: ?>
@@ -73,7 +80,7 @@ include 'header.php';
   <div class="foot"><span class="muted"><?= showing($total, 'records') ?></span><span class="pager"><?= pager($total) ?></span></div>
 </div>
 
-<p class="note"><?= icon('info') ?>Records can't be deleted. If a record is wrong, void it and add a corrected one.</p>
+<p class="note"><?= icon('info') ?><span><b>About voided records:</b> Voiding marks a record as invalid and moves it to History for reference. It is excluded from dashboard totals and the student's active records. If needed, add a corrected record separately.</span></p>
 <?php include 'footer.php'; ?>
 
 
