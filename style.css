@@ -111,6 +111,7 @@ td { padding: 16px 18px; border-bottom: 1px solid var(--line); }
 .pager a { display: inline-block; min-width: 40px; margin-left: 6px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--black); font-weight: 500; text-align: center; text-decoration: none; }
 .pager a.on { border-color: var(--blue); background: var(--blue); color: var(--white); }
 .note { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-radius: 12px; background: var(--tint2); color: var(--navy); }
+.form-error { margin: 0 0 16px; padding: 13px 16px; border: 1px solid rgba(163, 55, 55, .18); border-radius: 12px; background: #fff1f1; color: #8d3030; font-weight: 600; }
 
 /* labels */
 .badge { padding: 3px 12px; border-radius: 99px; font-size: .8rem; font-weight: 600; }
@@ -298,7 +299,7 @@ tr:hover td { background: #f7faff; }
 .recent-list .section-heading { padding: 0 0 12px; }
 .recent-entry {
   display: grid;
-  grid-template-columns: minmax(130px, 1.15fr) minmax(110px, 1fr) auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr)); /* three equal columns, so the middle one lines up on every row */
   align-items: center;
   gap: 12px;
   padding: 14px 0;
@@ -307,6 +308,7 @@ tr:hover td { background: #f7faff; }
 .recent-student b, .recent-student small { display: block; }
 .recent-student small { margin-top: 3px; color: var(--navy); opacity: .66; }
 .recent-type { text-align: center; }
+.recent-entry .badge { justify-self: end; }
 .recent-list .empty-state { margin: 14px 0 0; padding: 28px 10px; border-top: 1px solid var(--line); }
 .breakdown-card { max-width: none; margin-bottom: 0; }
 .breakdown-card .section-heading { padding: 0; }
@@ -509,3 +511,4 @@ th { border-bottom: 2px solid rgba(247, 204, 74, .7); }
 .actions { display: grid; gap: 10px; }
 .actions .btn { text-align: center; }
 @media (max-width: 800px) { .case-layout { grid-template-columns: 1fr; } }
+

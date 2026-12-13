@@ -5,6 +5,7 @@ $active = 'records';
 $id = $_GET['id'] ?? '';
 $r = $id ? q('SELECT * FROM records WHERE id = ?', 's', $id)->fetch_assoc()
          : ['student_id' => $_GET['student_id'] ?? '', 'type_id' => '', 'incident_date' => '', 'details' => '', 'reported_by' => '', 'status' => 'Active'];
+$formError = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $f = $_POST;
@@ -15,20 +16,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: history.php');
         exit;
     }
-    $f['student_id'] = trim(explode(' - ', $f['student_id'])[0]); // the box holds "ID - Name"; keep the ID
-    if (!isset($f['void'])) checkEvidence($id);
+    $f['student_id'] = trim(explode(' - ', $f['student_id'] ?? '')[0]); // the box holds "ID - Name"; keep the ID
+    if (!isset($f['void'])) {
+        $studentExists = q('SELECT student_id FROM students WHERE student_id = ?', 's', $f['student_id'])->fetch_assoc();
+        if (!$studentExists) {
+            $formError = 'Choose a student who already exists in the Students list. If this is a new student, add them there first.';
+            $r = array_merge(is_array($r) ? $r : [], $f);
+        } else {
+            checkEvidence($id);
+        }
+    }
     if (isset($f['void'])) {
         q("UPDATE records SET status = 'Voided', voided_at = CURRENT_TIMESTAMP WHERE id = ?", 's', $id);
-    } elseif ($id) {
-        q('UPDATE records SET student_id = ?, type_id = ?, incident_date = ?, details = ?, reported_by = ? WHERE id = ?',
-          'ssssss', $f['student_id'], $f['type_id'], $f['incident_date'], $f['details'], $f['reported_by'], $id);
-    } else {
-        q('INSERT INTO records (student_id, type_id, incident_date, details, reported_by) VALUES (?, ?, ?, ?, ?)',
-          'sssss', $f['student_id'], $f['type_id'], $f['incident_date'], $f['details'], $f['reported_by']);
+        header('Location: history.php');
+        exit;
+    } elseif ($formError === '') {
+        if ($id) {
+            q('UPDATE records SET student_id = ?, type_id = ?, incident_date = ?, details = ?, reported_by = ? WHERE id = ?',
+              'ssssss', $f['student_id'], $f['type_id'], $f['incident_date'], $f['details'], $f['reported_by'], $id);
+        } else {
+            q('INSERT INTO records (student_id, type_id, incident_date, details, reported_by) VALUES (?, ?, ?, ?, ?)',
+              'sssss', $f['student_id'], $f['type_id'], $f['incident_date'], $f['details'], $f['reported_by']);
+        }
+        saveEvidence($id ?: $db->insert_id);
+        header('Location: records.php');
+        exit;
     }
-    if (!isset($f['void'])) saveEvidence($id ?: $db->insert_id);
-    header('Location: ' . (isset($f['void']) ? 'history.php' : 'records.php'));
-    exit;
 }
 
 // "2024-0003 - Jose Reyes" labels for the student box, keyed by student ID.
@@ -42,6 +55,7 @@ include 'header.php';
 ?>
 <h1><?= $id ? 'Edit Record' : 'Record Non-Compliance' ?></h1>
 <p class="sub">Add a new student case.</p>
+<?php if ($formError): ?><p class="form-error" role="alert"><?= e($formError) ?></p><?php endif; ?>
 
 <form method="post" enctype="multipart/form-data" class="card narrow">
   <label>Student *
