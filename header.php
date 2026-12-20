@@ -17,7 +17,6 @@
   <a href="students.php" class="<?= $active == 'students' ? 'on' : '' ?>"><?= icon('users') ?><span class="label">Students</span></a>
   <a href="records.php" class="<?= $active == 'records' ? 'on' : '' ?>"><?= icon('clipboard') ?><span class="label">Compliance Records</span></a>
   <a href="history.php" class="<?= $active == 'history' ? 'on' : '' ?>"><?= icon('history') ?><span class="label">History</span></a>
+  <a href="types.php" class="<?= $active == 'types' ? 'on' : '' ?>"><?= icon('tag') ?><span class="label">Compliance Types</span></a>
 </nav>
 <main>
-
-

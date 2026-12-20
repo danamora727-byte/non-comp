@@ -4,6 +4,8 @@ require 'db.php';
 $active = 'students';
 $id = $_GET['id'] ?? '';
 $s = $id ? q('SELECT * FROM students WHERE student_id = ?', 's', $id)->fetch_assoc() : [];
+if ($id && (!$s || $s['removed_at'])) { header('Location: students.php'); exit; } // removed students live in History
+$formError = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $f = $_POST;
@@ -12,12 +14,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         q('UPDATE students SET first_name = ?, middle_name = ?, last_name = ?, course = ?, year_level = ?, block = ?, email = ? WHERE student_id = ?',
           'ssssssss', ...array_merge($values, [$id]));
     } else {
-        $id = $f['student_id'];
-        q('INSERT INTO students (first_name, middle_name, last_name, course, year_level, block, email, student_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-          'ssssssss', ...array_merge($values, [$id]));
+        $newId = trim($f['student_id']);
+        $existing = q('SELECT removed_at FROM students WHERE student_id = ?', 's', $newId)->fetch_assoc();
+        if ($existing) {
+            $formError = $existing['removed_at']
+                ? 'This student ID belongs to a removed student. Restore them from History instead of adding them again.'
+                : 'A student with this ID already exists.';
+            $s = $f; // keep what was typed
+        } else {
+            $id = $newId;
+            q('INSERT INTO students (first_name, middle_name, last_name, course, year_level, block, email, student_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+              'ssssssss', ...array_merge($values, [$id]));
+        }
     }
-    header('Location: student.php?id=' . urlencode($id));
-    exit;
+    if ($formError === '') {
+        header('Location: student.php?id=' . urlencode($id));
+        exit;
+    }
 }
 
 include 'header.php';
@@ -25,6 +38,8 @@ include 'header.php';
 <a class="back" href="students.php"><?= icon('chev-left') ?>Back to Students</a>
 <h1><?= $id ? 'Edit Student' : 'Add New Student' ?></h1>
 <p class="sub">Fill in the details below. Fields marked with * are required.</p>
+
+<?php if ($formError): ?><p class="form-error" role="alert"><?= e($formError) ?></p><?php endif; ?>
 
 <form method="post" class="card form">
   <label>Student ID * <input name="student_id" placeholder="e.g. 2026-00123" value="<?= e($s['student_id'] ?? '') ?>" required <?= $id ? 'readonly' : '' ?>></label>

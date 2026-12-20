@@ -512,3 +512,31 @@ th { border-bottom: 2px solid rgba(247, 204, 74, .7); }
 .actions .btn { text-align: center; }
 @media (max-width: 800px) { .case-layout { grid-template-columns: 1fr; } }
 
+/* Compliance types, history notes and the confirm dialog's note box. */
+.note.spaced { margin-bottom: 20px; }
+.record-actions .btn { padding: 7px 10px; font-size: .8rem; }
+.record-actions .inline-resolve:first-child { margin-left: 0; }
+.badge.removed { border: 1px solid var(--navy); background: var(--tint2); color: var(--navy); }
+.history-note { margin-top: 6px; font-size: .85rem; }
+.actions form { margin: 0; }
+.actions form .btn { width: 100%; }
+.resolve-note { display: block; max-width: 340px; margin: -6px auto 22px; text-align: left; font-size: .85rem; font-weight: 600; }
+.resolve-note[hidden] { display: none; }
+.resolve-note textarea { resize: vertical; font-size: .9rem; }
+
+/* Dashboard: records per course, per month and repeat offenses. */
+.dashboard-lower { margin-bottom: 20px; }
+.dashboard-lower > .card { margin-bottom: 0; }
+.bar-list { display: grid; gap: 14px; margin-top: 14px; }
+.bar-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) 32px; align-items: center; gap: 12px; font-weight: 600; }
+.bar-row b { text-align: right; }
+.bar-track { display: block; height: 12px; border-radius: 99px; background: var(--tint2); overflow: hidden; }
+.bar-fill { display: block; height: 100%; border-radius: 99px; background: var(--blue); }
+.month-chart { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; align-items: end; padding: 6px 4px 0; }
+.month-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.month-track { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 150px; border-bottom: 1px solid var(--line); }
+.month-bar { display: block; width: min(56px, 70%); border-radius: 10px 10px 0 0; background: var(--blue); }
+@media (max-width: 560px) {
+  .month-chart { gap: 6px; }
+  .month-col small { font-size: .7rem; }
+}

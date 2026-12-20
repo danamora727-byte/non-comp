@@ -2,7 +2,7 @@
 require 'db.php';
 $active = 'students';
 
-$where = ['1']; $types = ''; $params = [];
+$where = ['removed_at IS NULL']; $types = ''; $params = [];
 addFilter('search', "(student_id LIKE ? OR CONCAT(first_name, ' ', last_name) LIKE ?)", 2, true);
 addFilter('course', 'course = ?');
 addFilter('year', 'year_level = ?');
@@ -51,4 +51,3 @@ include 'header.php';
   <div class="foot"><span class="muted"><?= showing($total, 'students') ?></span><span class="pager"><?= pager($total) ?></span></div>
 </div>
 <?php include 'footer.php'; ?>
-

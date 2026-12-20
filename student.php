@@ -2,7 +2,8 @@
 require 'db.php';
 $active = 'students';
 
-$s = q('SELECT *, ' . FULL_NAME . ' full_name FROM students WHERE student_id = ?', 's', $_GET['id'])->fetch_assoc();
+$s = q('SELECT *, ' . FULL_NAME . ' full_name FROM students WHERE student_id = ?', 's', $_GET['id'] ?? '')->fetch_assoc();
+if (!$s || $s['removed_at']) { header('Location: students.php'); exit; } // unknown or removed students live in History
 $records = q("SELECT r.*, t.name type_name, t.classification FROM records r
               JOIN compliance_types t ON t.id = r.type_id
               WHERE r.student_id = ? AND r.status = 'Active'
@@ -32,6 +33,9 @@ include 'header.php';
     <div class="actions">
       <a class="btn" href="record_form.php?student_id=<?= $id ?>">Record Non-Compliance</a>
       <a class="btn alt" href="student_form.php?id=<?= $id ?>">Edit Student</a>
+      <form method="post" action="student_status.php?id=<?= $id ?>">
+        <button name="remove_student" value="1" class="btn void-action">Remove Student</button>
+      </form>
     </div>
   </div>
 </div>

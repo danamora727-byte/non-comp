@@ -17,6 +17,7 @@ const PER_PAGE = 6;
 const EVIDENCE_TYPES = ['webp'];
 const MAX_PHOTOS = 5;               // per record
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB each
+const REPEAT_THRESHOLD = 2;           // a student with this many active records counts as a repeat offender
 const FULL_NAME = "CONCAT(last_name, ', ', first_name, IF(middle_name <> '', CONCAT(' ', LEFT(middle_name, 1), '.'), ''))";
 
 // Runs a prepared statement so typed text is never run as SQL.
@@ -30,6 +31,9 @@ function q($sql, $types = '', ...$params) {
 
 // Escapes text so it can't run as HTML/JS.
 function e($text) { return htmlspecialchars($text ?? ''); }
+
+// Cuts text to at most $max characters (works with accents and emoji, and needs no extra PHP extension).
+function clip($text, $max) { return preg_match('/^.{0,' . (int)$max . '}/us', (string)$text, $m) ? $m[0] : ''; }
 
 function d($date) { return date('M d, Y', strtotime($date)); }
 
@@ -109,16 +113,20 @@ function evidenceHtml($files) {
 }
 
 // Prints the compliance types as <option>s grouped under Minor / Intermediate / Major.
-function typeOptions($selected = '') {
+// Archived types are hidden unless $includeArchived is true (filters) or one is already selected (editing an old record).
+function typeOptions($selected = '', $includeArchived = false) {
     $group = '';
-    foreach (q("SELECT * FROM compliance_types ORDER BY FIELD(classification, 'Minor', 'Intermediate', 'Major'), name") as $t) {
+    $sql = "SELECT * FROM compliance_types" . ($includeArchived ? '' : ' WHERE is_active = 1 OR id = ?')
+         . " ORDER BY FIELD(classification, 'Minor', 'Intermediate', 'Major'), name";
+    $types = $includeArchived ? q($sql) : q($sql, 'i', (int)$selected);
+    foreach ($types as $t) {
         if ($t['classification'] != $group) {
             if ($group) echo '</optgroup>';
             $group = $t['classification'];
             echo '<optgroup label="' . e($group) . '">';
         }
         echo '<option value="' . $t['id'] . '" data-class="' . $t['classification'] . '"'
-            . ($t['id'] == $selected ? ' selected' : '') . '>' . e($t['name']) . '</option>';
+            . ($t['id'] == $selected ? ' selected' : '') . '>' . e($t['name']) . ($t['is_active'] ? '' : ' (archived)') . '</option>';
     }
     if ($group) echo '</optgroup>';
 }
@@ -156,8 +164,8 @@ function icon($name) {
         'plus' => '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
         'chev-right' => '<polyline points="9 18 15 12 9 6"/>',
         'chev-left' => '<polyline points="15 18 9 12 15 6"/>',
+        'tag' => '<path d="M20.59 13.41l-7.18 7.18a2 2 0 0 1-2.82 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>',
         'info' => '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
     ];
     return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' . $paths[$name] . '</svg>';
 }
-

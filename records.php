@@ -2,7 +2,7 @@
 require 'db.php';
 $active = 'records';
 
-$where = ["r.status = 'Active'"]; $types = ''; $params = [];
+$where = ["r.status = 'Active'", "s.removed_at IS NULL"]; $types = ''; $params = [];
 addFilter('search', "(s.student_id LIKE ? OR CONCAT(s.first_name, ' ', s.last_name) LIKE ?)", 2, true);
 addFilter('class', 't.classification = ?');
 addFilter('type', 't.id = ?');
@@ -28,7 +28,7 @@ include 'header.php';
   <label class="wide">Search <input name="search" placeholder="Student name or ID" value="<?= e($_GET['search'] ?? '') ?>"></label>
   <label>Classification <select name="class"><option value="">All</option><?php opts(['Minor' => 'Minor', 'Intermediate' => 'Intermediate', 'Major' => 'Major'], $_GET['class'] ?? '') ?></select></label>
   <label>Compliance type <select name="type"><option value="">All types</option>
-    <?php typeOptions($_GET['type'] ?? '') ?>
+    <?php typeOptions($_GET['type'] ?? '', true) ?>
   </select></label>
     <div class="calendar-field">
     <label for="record-from">From</label>
@@ -82,5 +82,3 @@ include 'header.php';
 
 <p class="note"><?= icon('info') ?><span><b>About voided records:</b> Voiding marks a record as invalid and moves it to History for reference. It is excluded from dashboard totals and the student's active records. If needed, add a corrected record separately.</span></p>
 <?php include 'footer.php'; ?>
-
-

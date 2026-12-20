@@ -131,20 +131,35 @@ document.addEventListener('click', event => {
   customSelects.forEach(item => { if (!item.wrapper.contains(event.target)) item.close(); });
 });
 
-// Use a styled in-page dialog for resolve actions instead of the browser confirmation.
+// Use a styled in-page dialog for record, student and type actions instead of the browser confirmation.
+const checkMark = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>';
+const alertMark = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 8v5m0 4h.01"/><circle cx="12" cy="12" r="9"/></svg>';
+const undoMark = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>';
+
+// One entry per button name. "note" adds an optional text box whose value is sent with the form.
+const dialogActions = {
+  resolve: { title: 'Resolve this record?', text: 'It will leave the active records list and be saved in History.', button: 'Resolve Record', danger: false, mark: checkMark,
+             note: { field: 'resolution_note', label: 'Resolution note', placeholder: 'What was done to resolve this? (optional)' } },
+  void: { title: 'Void this record?', text: 'This marks the record as invalid and moves it to History for reference. It is excluded from active totals and will not be deleted.', button: 'Void Record', danger: true, mark: alertMark },
+  reopen: { title: 'Reopen this record?', text: 'It will return to the active records list and count toward the dashboard again.', button: 'Reopen Record', danger: false, mark: undoMark },
+  remove_student: { title: 'Remove this student?', text: 'The student leaves the Students list and is kept in History. Their records are not deleted, and they can be restored.', button: 'Remove Student', danger: true, mark: alertMark,
+             note: { field: 'removal_reason', label: 'Reason', placeholder: 'Why is this student being removed? (optional)' } },
+  restore_student: { title: 'Restore this student?', text: 'They will return to the Students list together with their records.', button: 'Restore Student', danger: false, mark: undoMark },
+  delete_type: { title: 'Delete this compliance type?', text: 'It has no records, so it can be deleted for good. This cannot be undone. Archive it instead to keep it for later.', button: 'Delete Type', danger: true, mark: alertMark },
+};
+
 const resolveDialog = document.createElement('dialog');
 resolveDialog.className = 'resolve-dialog';
 resolveDialog.setAttribute('aria-labelledby', 'resolve-dialog-title');
 resolveDialog.setAttribute('aria-describedby', 'resolve-dialog-description');
 resolveDialog.innerHTML = `
-  <div class="resolve-mark" aria-hidden="true">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
-  </div>
-  <h2 id="resolve-dialog-title">Resolve this record?</h2>
-  <p id="resolve-dialog-description">It will leave the active records list and be saved in History.</p>
+  <div class="resolve-mark" aria-hidden="true"></div>
+  <h2 id="resolve-dialog-title"></h2>
+  <p id="resolve-dialog-description"></p>
+  <label class="resolve-note" hidden><span></span><textarea rows="3" maxlength="500"></textarea></label>
   <div class="resolve-dialog-actions">
     <button type="button" class="btn alt" data-resolve-cancel>Cancel</button>
-    <button type="button" class="btn resolve" data-resolve-confirm>Resolve Record</button>
+    <button type="button" class="btn resolve" data-resolve-confirm></button>
   </div>`;
 document.body.appendChild(resolveDialog);
 
@@ -153,6 +168,8 @@ const resolveTitle = resolveDialog.querySelector('#resolve-dialog-title');
 const resolveDescription = resolveDialog.querySelector('#resolve-dialog-description');
 const resolveMark = resolveDialog.querySelector('.resolve-mark');
 const resolveConfirmButton = resolveDialog.querySelector('[data-resolve-confirm]');
+const resolveNote = resolveDialog.querySelector('.resolve-note');
+const resolveNoteText = resolveNote.querySelector('textarea');
 function cancelResolve() {
   resolveDialog.close();
   pendingResolve?.submitter?.focus();
@@ -161,8 +178,19 @@ function cancelResolve() {
 resolveDialog.querySelector('[data-resolve-cancel]').addEventListener('click', cancelResolve);
 resolveConfirmButton.addEventListener('click', () => {
   if (!pendingResolve) return;
-  const { form, submitter } = pendingResolve;
+  const { form, submitter, action } = pendingResolve;
   pendingResolve = null;
+  if (action.note) {
+    // The note travels with the form as a hidden field.
+    let field = form.querySelector('input[type="hidden"][name="' + action.note.field + '"]');
+    if (!field) {
+      field = document.createElement('input');
+      field.type = 'hidden';
+      field.name = action.note.field;
+      form.appendChild(field);
+    }
+    field.value = resolveNoteText.value.trim();
+  }
   resolveDialog.close();
   form.dataset.resolveConfirmed = 'true';
   if (submitter) form.requestSubmit(submitter);
@@ -172,30 +200,27 @@ resolveDialog.addEventListener('cancel', event => { event.preventDefault(); canc
 resolveDialog.addEventListener('click', event => { if (event.target === resolveDialog) cancelResolve(); });
 
 document.addEventListener('submit', event => {
-  if (!['resolve', 'void'].includes(event.submitter?.name)) return;
+  const action = dialogActions[event.submitter?.name];
+  if (!action) return;
   const form = event.target;
   if (form.dataset.resolveConfirmed === 'true') {
     delete form.dataset.resolveConfirmed;
     return;
   }
   event.preventDefault();
-  pendingResolve = { form, submitter: event.submitter };
-  if (event.submitter.name === 'void') {
-    resolveTitle.textContent = 'Void this record?';
-    resolveDescription.textContent = 'This marks the record as invalid and moves it to History for reference. It is excluded from active totals and will not be deleted.';
-    resolveConfirmButton.textContent = 'Void Record';
-    resolveConfirmButton.classList.remove('resolve');
-    resolveConfirmButton.classList.add('void-action');
-    resolveMark.classList.add('void-mark');
-    resolveMark.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 8v5m0 4h.01"/><circle cx="12" cy="12" r="9"/></svg>';
-  } else {
-    resolveTitle.textContent = 'Resolve this record?';
-    resolveDescription.textContent = 'It will leave the active records list and be saved in History.';
-    resolveConfirmButton.textContent = 'Resolve Record';
-    resolveConfirmButton.classList.remove('void-action');
-    resolveConfirmButton.classList.add('resolve');
-    resolveMark.classList.remove('void-mark');
-    resolveMark.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>';
+  pendingResolve = { form, submitter: event.submitter, action };
+  resolveTitle.textContent = action.title;
+  resolveDescription.textContent = action.text;
+  resolveConfirmButton.textContent = action.button;
+  resolveConfirmButton.classList.toggle('void-action', action.danger);
+  resolveConfirmButton.classList.toggle('resolve', !action.danger);
+  resolveMark.classList.toggle('void-mark', action.danger);
+  resolveMark.innerHTML = action.mark;
+  resolveNote.hidden = !action.note;
+  resolveNoteText.value = '';
+  if (action.note) {
+    resolveNote.querySelector('span').textContent = action.note.label;
+    resolveNoteText.placeholder = action.note.placeholder;
   }
   resolveDialog.showModal();
   resolveDialog.querySelector('[data-resolve-cancel]').focus();
@@ -205,4 +230,3 @@ document.addEventListener('submit', event => {
 <script src="calendar.js"></script>
 </body>
 </html>
-

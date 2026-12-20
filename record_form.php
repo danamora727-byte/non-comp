@@ -1,26 +1,46 @@
 <?php
-// Handles both "Record Non-Compliance" (no ?id) and editing/voiding a record (?id=...).
+// Handles both "Record Non-Compliance" (no ?id) and editing, resolving, reopening or voiding a record (?id=...).
 require 'db.php';
 $active = 'records';
 $id = $_GET['id'] ?? '';
 $r = $id ? q('SELECT * FROM records WHERE id = ?', 's', $id)->fetch_assoc()
          : ['student_id' => $_GET['student_id'] ?? '', 'type_id' => '', 'incident_date' => '', 'details' => '', 'reported_by' => '', 'status' => 'Active'];
+if ($id && !$r) { header('Location: records.php'); exit; }
+$origType = $r['type_id']; // an archived type is still allowed on a record that already uses it
 $formError = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $f = $_POST;
     if (isset($f['resolve'])) {
         if ($id && $r && $r['status'] === 'Active') {
-            q("UPDATE records SET status = 'Resolved', resolved_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'Active'", 's', $id);
+            $note = clip(trim($f['resolution_note'] ?? ''), 500);
+            q("UPDATE records SET status = 'Resolved', resolved_at = CURRENT_TIMESTAMP, resolution_note = ? WHERE id = ? AND status = 'Active'",
+              'ss', $note === '' ? null : $note, $id);
         }
         header('Location: history.php');
         exit;
     }
+    if (isset($f['reopen'])) {
+        // Only resolved records can be reopened, and only while their student is still on the Students list.
+        if ($id && $r && $r['status'] === 'Resolved') {
+            q("UPDATE records r JOIN students s ON s.student_id = r.student_id
+               SET r.status = 'Active', r.resolved_at = NULL, r.reopened_at = CURRENT_TIMESTAMP
+               WHERE r.id = ? AND r.status = 'Resolved' AND s.removed_at IS NULL", 's', $id);
+        }
+        header('Location: records.php');
+        exit;
+    }
     $f['student_id'] = trim(explode(' - ', $f['student_id'] ?? '')[0]); // the box holds "ID - Name"; keep the ID
     if (!isset($f['void'])) {
-        $studentExists = q('SELECT student_id FROM students WHERE student_id = ?', 's', $f['student_id'])->fetch_assoc();
-        if (!$studentExists) {
-            $formError = 'Choose a student who already exists in the Students list. If this is a new student, add them there first.';
+        $student = q('SELECT removed_at FROM students WHERE student_id = ?', 's', $f['student_id'])->fetch_assoc();
+        $typeOk = q('SELECT id FROM compliance_types WHERE id = ? AND (is_active = 1 OR id = ?)', 'ss', $f['type_id'] ?? '', $origType)->fetch_assoc();
+        if (!$student || $student['removed_at']) {
+            $formError = $student
+                ? 'This student has been removed. Restore them from History before saving records for them.'
+                : 'Choose a student who already exists in the Students list. If this is a new student, add them there first.';
+            $r = array_merge(is_array($r) ? $r : [], $f);
+        } elseif (!$typeOk) {
+            $formError = 'Choose an active compliance type.';
             $r = array_merge(is_array($r) ? $r : [], $f);
         } else {
             checkEvidence($id);
@@ -46,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // "2024-0003 - Jose Reyes" labels for the student box, keyed by student ID.
 $labels = [];
-foreach (q("SELECT student_id, CONCAT(first_name, ' ', last_name) name FROM students ORDER BY last_name") as $s) {
+foreach (q("SELECT student_id, CONCAT(first_name, ' ', last_name) name FROM students WHERE removed_at IS NULL ORDER BY last_name") as $s) {
     $labels[$s['student_id']] = $s['student_id'] . ' - ' . $s['name'];
 }
 $photos = $id ? evidenceFiles($id) : [];
@@ -56,6 +76,15 @@ include 'header.php';
 <h1><?= $id ? 'Edit Record' : 'Record Non-Compliance' ?></h1>
 <p class="sub">Add a new student case.</p>
 <?php if ($formError): ?><p class="form-error" role="alert"><?= e($formError) ?></p><?php endif; ?>
+<?php if ($id && $r['status'] === 'Resolved'): ?>
+  <p class="note spaced"><?= icon('info') ?><span><b>Resolved<?= $r['resolved_at'] ? ' on ' . d($r['resolved_at']) : '' ?>.</b>
+    <?= $r['resolution_note'] ? 'Resolution note: ' . e($r['resolution_note']) : 'No resolution note was added.' ?> Use Reopen below if it needs more follow-up.</span></p>
+<?php elseif ($id && $r['status'] === 'Voided'): ?>
+  <p class="note spaced"><?= icon('info') ?><span><b>Voided<?= $r['voided_at'] ? ' on ' . d($r['voided_at']) : '' ?>.</b> Voided records are kept for reference and cannot be reopened. Add a corrected record separately if needed.</span></p>
+<?php elseif ($id && !empty($r['reopened_at'])): ?>
+  <p class="note spaced"><?= icon('info') ?><span><b>Reopened on <?= d($r['reopened_at']) ?>.</b>
+    <?= $r['resolution_note'] ? 'Previous resolution note: ' . e($r['resolution_note']) : '' ?></span></p>
+<?php endif; ?>
 
 <form method="post" enctype="multipart/form-data" class="card narrow">
   <label>Student *
@@ -113,6 +142,8 @@ include 'header.php';
   <?php if ($id && $r['status'] == 'Active'): ?>
     <button name="resolve" value="1" class="btn resolve" formnovalidate>Resolve</button>
     <button name="void" value="1" class="btn alt" formnovalidate>Void</button>
+  <?php elseif ($id && $r['status'] == 'Resolved'): ?>
+    <button name="reopen" value="1" class="btn resolve" formnovalidate>Reopen</button>
   <?php endif; ?>
 </form>
 
@@ -182,5 +213,3 @@ if (photos && recordForm) {
 </script>
 
 <?php include 'footer.php'; ?>
-
-
